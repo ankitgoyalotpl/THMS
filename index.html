@@ -1107,6 +1107,7 @@
 
                                 if (raw.ist_time !== undefined) {
                                     // 1. Saved by NEW dashboard (Perfect flat format)
+                                    raw._ts = Number(ts) || 0;
                                     loggedRecordsMemory.push(raw);
                                 } else if (raw.sys !== undefined) {
                                     // 2. Saved by OLD dashboard, but ESP32 was sending NEW nested format!
@@ -1126,6 +1127,7 @@
                                         m1: raw.meter1 || {},
                                         m2: raw.meter2 || {}
                                     };
+                                    r._ts = Number(ts) || 0;
                                     loggedRecordsMemory.push(r);
                                 } else {
                                     // 3. Saved by OLD dashboard, and ESP32 was sending OLD flat format!
@@ -1164,14 +1166,15 @@
                                         },
                                         m2: {}
                                     };
+                                    r._ts = Number(ts) || 0;
                                     loggedRecordsMemory.push(r);
                                 }
                                 count++;
                             }
                         }
 
-                        // Sort memory by time
-                        loggedRecordsMemory.sort((a, b) => new Date(a.ist_time).getTime() - new Date(b.ist_time).getTime());
+                        // Sort memory Newest First (Latest Entry Always On Top!)
+                        loggedRecordsMemory.sort((a, b) => (b._ts || 0) - (a._ts || 0));
 
                         document.getElementById('firebase-status-text').innerText = `Firebase Active (${count} logs)`;
                     } else {
@@ -1186,6 +1189,7 @@
 
         function saveToFirebase(mac, data) {
             const r = {
+                _ts: Date.now(),
                 ist_time: formatIndianTime(),
                 dev_time: data.sys?.timestamp || "N/A",
                 mac: mac,
@@ -1205,6 +1209,7 @@
 
         function exportLogsToCSV() {
             if (loggedRecordsMemory.length === 0) return alert("No data");
+            loggedRecordsMemory.sort((a, b) => (b._ts || 0) - (a._ts || 0));
 
             const meterCols = [
                 "Imp_kWh", "Exp_kWh", "Tot_kWh", "Net_kWh",
