@@ -1201,9 +1201,6 @@
                 m2: data.meter2 || {}
             };
             loggedRecordsMemory.push(r);
-            if (firebaseDb && firebaseConnected) {
-                firebaseDb.ref(`telemetry_history/${mac}/${new Date().getTime()}`).set(r);
-            }
         }
 
         function exportLogsToCSV() {
