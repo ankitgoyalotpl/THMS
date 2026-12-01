@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oxymora THMS — Admin OTA Console</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg-dark: #0a0e17;
+      --panel-bg: rgba(18, 26, 44, 0.8);
+      --panel-border: rgba(255, 255, 255, 0.09);
+      --primary-cyan: #00f2fe;
+      --accent-blue: #4facfe;
+      --accent-green: #00e676;
+      --accent-red: #ff5252;
+      --accent-yellow: #ffd600;
+      --text-main: #f0f4f8;
+      --text-muted: #8e9bb0;
+      --font-heading: 'Outfit', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(0, 242, 254, 0.09) 0%, transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(79, 172, 254, 0.07) 0%, transparent 42%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      font-family: var(--font-heading);
+      min-height: 100vh;
+    }
+    .container { max-width: 1460px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .glass {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 16px 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary-cyan), var(--accent-blue));
+      color: #08101c; display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .brand h1 {
+      font-size: 20px; font-weight: 700;
+      background: linear-gradient(90deg, #fff, var(--primary-cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand span { font-size: 12px; color: var(--text-muted); display: block; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px; font-size: 12px; font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--panel-border); color: var(--text-muted);
+    }
+    .btn {
+      padding: 9px 15px; border-radius: 9px; border: 1px solid transparent; cursor: pointer;
+      font-family: var(--font-heading); font-weight: 600; font-size: 13px;
+      display: inline-flex; align-items: center; gap: 7px; text-decoration: none; transition: 0.15s;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary-cyan), var(--accent-blue)); color: #08101c; }
+    .btn-success { background: rgba(0, 230, 118, 0.16); color: var(--accent-green); border-color: rgba(0, 230, 118, 0.35); }
+    .btn-warn { background: rgba(255, 214, 0, 0.14); color: var(--accent-yellow); border-color: rgba(255, 214, 0, 0.35); }
+    .btn-danger { background: rgba(255, 82, 82, 0.14); color: var(--accent-red); border-color: rgba(255, 82, 82, 0.35); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.06); color: var(--text-main); border-color: var(--panel-border); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .hidden { display: none !important; }
+
+    /* Login Box */
+    .login-wrap { min-height: 85vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-card { width: 100%; max-width: 460px; padding: 28px; display: flex; flex-direction: column; gap: 15px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    input[type="text"], input[type="password"], input[type="url"], select, textarea {
+      background: rgba(6, 10, 19, 0.72); border: 1px solid var(--panel-border); color: var(--text-main);
+      padding: 10px 12px; border-radius: 9px; font-family: var(--font-mono); font-size: 13px; width: 100%; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary-cyan); }
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preset-btn {
+      font-size: 11px; padding: 4px 9px; border-radius: 6px; cursor: pointer;
+      background: rgba(0, 242, 254, 0.08); border: 1px solid rgba(0, 242, 254, 0.25); color: var(--primary-cyan);
+    }
+
+    /* Main Grid */
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; }
+    @media (max-width: 1024px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+    .card-title { font-size: 16px; font-weight: 700; color: var(--primary-cyan); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .row-2 { grid-template-columns: 1fr; } }
+
+    .target-mode-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 640px) { .target-mode-group { grid-template-columns: 1fr; } }
+    .mode-pill {
+      border: 1px solid var(--panel-border); background: rgba(255, 255, 255, 0.03); border-radius: 10px;
+      padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; transition: 0.15s;
+    }
+    .mode-pill input { display: none; }
+    .mode-pill.active { border-color: var(--primary-cyan); background: rgba(0, 242, 254, 0.12); }
+    .mode-pill strong { font-size: 13px; color: #fff; }
+    .mode-pill small { font-size: 11px; color: var(--text-muted); }
+
+    .mac-picker {
+      background: rgba(6, 10, 19, 0.6); border: 1px solid var(--panel-border); border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .mac-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 150px; overflow-y: auto; }
+    .mac-check {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--panel-border); font-family: var(--font-mono); font-size: 12px; cursor: pointer;
+    }
+    .mac-check input { width: auto; accent-color: var(--primary-cyan); }
+
+    .banner { padding: 10px 13px; border-radius: 9px; font-size: 13px; border: 1px solid; }
+    .banner-ok { background: rgba(0, 230, 118, 0.12); border-color: rgba(0, 230, 118, 0.35); color: var(--accent-green); }
+    .banner-err { background: rgba(255, 82, 82, 0.14); border-color: rgba(255, 82, 82, 0.4); color: var(--accent-red); }
+    .banner-info { background: rgba(0, 242, 254, 0.1); border-color: rgba(0, 242, 254, 0.3); color: var(--primary-cyan); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: middle; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .mono { font-family: var(--font-mono); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; font-family: var(--font-mono);
+    }
+    .b-green { background: rgba(0, 230, 118, 0.15); color: var(--accent-green); border: 1px solid rgba(0, 230, 118, 0.35); }
+    .b-yellow { background: rgba(255, 214, 0, 0.14); color: var(--accent-yellow); border: 1px solid rgba(255, 214, 0, 0.35); }
+    .b-red { background: rgba(255, 82, 82, 0.15); color: var(--accent-red); border: 1px solid rgba(255, 82, 82, 0.35); }
+    .b-cyan { background: rgba(0, 242, 254, 0.14); color: var(--primary-cyan); border: 1px solid rgba(0, 242, 254, 0.35); }
+    .b-muted { background: rgba(255, 255, 255, 0.07); color: var(--text-muted); border: 1px solid var(--panel-border); }
+
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.04); color: var(--text-muted); cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .tab-btn.active { background: rgba(0, 242, 254, 0.14); border-color: var(--primary-cyan); color: var(--primary-cyan); }
+
+    /* Target Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-card { width: 100%; max-width: 520px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    .checklist { font-size: 13px; color: var(--text-muted); line-height: 1.7; padding-left: 18px; }
+    .checklist code { color: var(--primary-cyan); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="login-wrap">
+    <form id="login-form" class="glass login-card">
+      <div class="brand">
+        <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+        <div>
+          <h1>OXYMORA OTA ADMIN</h1>
+          <span>Authorized Firmware Deployment Console</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>OTA Backend Server URL</label>
+        <input type="url" id="server-url-input" placeholder="https://otplai.com/thms-api" required>
+        <div class="preset-row">
+          <button type="button" class="preset-btn" data-url="https://otplai.com/thms-api">otplai.com/thms-api</button>
+          <button type="button" class="preset-btn" data-url="https://ota.otplai.com">ota.otplai.com</button>
+          <button type="button" class="preset-btn" data-url="http://localhost:3000">localhost:3000</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Admin Password</label>
+        <input type="password" id="admin-pass-input" placeholder="Enter OTA_ADMIN_PASS from .env" required autocomplete="current-password">
+      </div>
+
+      <div id="login-msg" class="banner banner-err hidden"></div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="submit" id="login-btn" class="btn btn-primary" style="flex:1; justify-content:center;">
+          <i class="fa-solid fa-right-to-bracket"></i> Unlock OTA Console
+        </button>
+        <a href="index.html" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- ADMIN CONSOLE VIEW -->
+  <div id="admin-view" class="container hidden">
+    <header class="glass topbar">
+      <div class="brand">
+        <div class="brand-icon"><i class="fa-solid fa-microchip"></i></div>
+        <div>
+          <h1>OXYMORA OTA CONTROL CENTER</h1>
+          <span>Per-MAC Targeted Push, Fleet Rollout &amp; Version Rollback</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="chip" id="server-chip">--</span>
+        <span class="chip" id="time-chip">--</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-btn"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        <a href="index.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-chart-line"></i> Live Dashboard</a>
+        <button class="btn btn-danger btn-sm" id="logout-btn"><i class="fa-solid fa-lock"></i> Logout</button>
+      </div>
+    </header>
+
+    <div id="global-msg" class="banner hidden"></div>
+
+    <div class="grid-2">
+      <!-- UPLOAD FIRMWARE CARD -->
+      <section class="glass card">
+        <div class="card-title">
+          <span><i class="fa-solid fa-cloud-arrow-up"></i> Upload &amp; Deploy Firmware (.bin)</span>
+          <span class="badge b-cyan" id="token-badge">Auth: Active</span>
+        </div>
+
+        <form id="upload-form" style="display:flex; flex-direction:column; gap:13px;">
+          <div class="row-2">
+            <div class="field">
+              <label>Target Hardware Board</label>
+              <select id="up-board">
+                <option value="esp32s3">ESP32-S3 (Oxymora THMS S3)</option>
+                <option value="esp32">ESP32 (Normal)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Firmware Version</label>
+              <input type="text" id="up-version" placeholder="e.g. 1.1.0" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Release Notes (Optional)</label>
+            <input type="text" id="up-notes" placeholder="e.g. Modbus timing + GSM stability fix" maxlength="200">
+          </div>
+
+          <div class="field">
+            <label>Deployment Target</label>
+            <div class="target-mode-group" id="upload-mode-pills">
+              <label class="mode-pill active" data-mode="all">
+                <input type="radio" name="targetMode" value="all" checked>
+                <strong><i class="fa-solid fa-globe"></i> ALL Gateways</strong>
+                <small>Sabhi boards ek saath</small>
+              </label>
+              <label class="mode-pill" data-mode="selected">
+                <input type="radio" name="targetMode" value="selected">
+                <strong><i class="fa-solid fa-crosshairs"></i> Selected MAC(s)</strong>
+                <small>1-1 ya chune hue devices</small>
+              </label>
+              <label class="mode-pill" data-mode="store">
+                <input type="radio" name="targetMode" value="store">
+                <strong><i class="fa-solid fa-box-archive"></i> Store Only</strong>
+                <small>Sirf vault me save karein</small>
+              </label>
+            </div>
+          </div>
+
+          <div id="all-options-box" style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-muted);">
+            <input type="checkbox" id="up-clear-pins" checked style="width:auto; accent-color:var(--primary-cyan);">
+            <label for="up-clear-pins" style="cursor:pointer;">Purane per-MAC pins clear karke sabhi devices ko ye version bhejein</label>
+          </div>
+
+          <div id="selected-mac-box" class="mac-picker hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; font-weight:600; color:var(--primary-cyan);">Select Device MAC ID(s):</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="preset-btn" id="mac-select-all">Select All</button>
+                <button type="button" class="preset-btn" id="mac-select-none">Clear</button>
+              </div>
+            </div>
+            <div class="mac-list" id="upload-mac-list"></div>
+            <div class="field">
+              <label>Ya Manual MAC ID(s) Likhein (comma separated)</label>
+              <input type="text" id="up-manual-macs" placeholder="e.g. 30D9D616A398, A4CF1298BC01">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Compiled Application Binary (*.ino.bin — Max 2,031,616 bytes)</label>
+            <input type="file" id="up-file" accept=".bin" required>
+          </div>
+
+          <button type="submit" id="upload-btn" class="btn btn-primary" style="justify-content:center;">
+            <i class="fa-solid fa-rocket"></i> Upload Binary to Server
+          </button>
+        </form>
+      </section>
+
+      <!-- HOSTING & ROLLBACK RULES CARD -->
+      <section class="glass card">
+        <div class="card-title">
+          <span><i class="fa-solid fa-circle-info"></i> Deployment &amp; Rollback Guide</span>
+        </div>
+        <ul class="checklist">
+          <li><strong>Permanent Vault:</strong> Har upload kiya gaya `.bin` server ke <code>ota_data/firmware/</code> me permanently store rehta hai — purana version dubara upload kiye bina <strong>1-click Rollback</strong> kar sakte hain.</li>
+          <li><strong>ALL vs Specific MAC:</strong> <code>Selected MAC(s)</code> choose karne par sirf chune hue gateways par update jayega; baaki fleet unaffected rahegi.</li>
+          <li><strong>Rollback Rule:</strong> Firmware <code>latestVersion != FW_VERSION</code> check karta hai, isliye agar gateway <code>v1.0.9</code> par hai aur aap server par <code>v1.0.8</code> activate karte hain, toh gateway automatically <code>v1.0.8</code> par wapas aa jayega.</li>
+          <li><strong>Arduino Build Check:</strong> Partition scheme hamesha <code>No FS 4MB (2MB APP x2)</code> rakhein aur sirf <code>*.ino.bin</code> upload karein (<code>.bootloader.bin</code> ya <code>.merged.bin</code> server reject kar dega).</li>
+        </ul>
+        <div class="banner banner-info" style="font-size:12px;">
+          <strong>ESP32 Firmware URL:</strong> <span id="esp-url-preview" class="mono">--</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- LIVE FLEET / MAC TARGETING TABLE -->
+    <section class="glass card">
+      <div class="card-title">
+        <span><i class="fa-solid fa-tower-broadcast"></i> Gateways / MAC Devices &amp; Per-Device Version Control</span>
+        <span class="badge b-muted" id="device-count-badge">0 devices</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>MAC / Device ID</th>
+              <th>Board</th>
+              <th>Running</th>
+              <th>Assigned Target</th>
+              <th>Slot / Net</th>
+              <th>RSSI / Heap</th>
+              <th>Status</th>
+              <th>Last Seen (IST)</th>
+              <th>Per-MAC Action</th>
+            </tr>
+          </thead>
+          <tbody id="devices-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- STORED RELEASES & 1-CLICK ROLLBACK VAULT -->
+    <section class="glass card">
+      <div class="card-title">
+        <span><i class="fa-solid fa-clock-rotate-left"></i> Stored Server Releases &amp; Rollback Vault</span>
+        <div class="tabs" id="board-tabs">
+          <button type="button" class="tab-btn active" data-board="esp32s3">ESP32-S3</button>
+          <button type="button" class="tab-btn" data-board="esp32">ESP32 (Normal)</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Deployment State</th>
+              <th>Size</th>
+              <th>MD5</th>
+              <th>Notes</th>
+              <th>Uploaded (IST)</th>
+              <th>Actions (No Re-upload Needed)</th>
+            </tr>
+          </thead>
+          <tbody id="releases-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: DEPLOY/ROLLBACK STORED VERSION TO SELECTED MAC(s) -->
+  <div id="mac-modal" class="modal-backdrop hidden">
+    <div class="glass modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="color:var(--primary-cyan); font-size:16px;" id="modal-title">Deploy Stored Version to MAC(s)</h3>
+        <button type="button" id="modal-close" class="btn btn-ghost btn-sm"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mac-list" id="modal-mac-list"></div>
+      <div class="field">
+        <label>Extra MAC ID(s) (comma separated)</label>
+        <input type="text" id="modal-manual-macs" placeholder="e.g. 30D9D616A398">
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" id="modal-cancel" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="modal-confirm" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Deploy to Selected MAC(s)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_URL_KEY = 'thms_ota_api_url';
+    const SESSION_TOKEN_KEY = 'thms_ota_admin_token';
+
+    let stateCache = null;
+    let activeVaultBoard = 'esp32s3';
+    let modalContext = null;
+    let pollTimer = null;
+
+    function escHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function getServerUrl() {
+      return (localStorage.getItem(STORAGE_URL_KEY) || '').trim().replace(/\/+$/, '');
+    }
+
+    function getAdminToken() {
+      return (sessionStorage.getItem(SESSION_TOKEN_KEY) || '').trim();
+    }
+
+    function defaultServerSuggestion() {
+      const saved = getServerUrl();
+      if (saved) return saved;
+      const host = window.location.hostname || '';
+      const isStaticHost = !host || host.includes('vercel.app') || host.includes('github.io') || host.includes('netlify.app');
+      if (window.location.protocol.startsWith('http') && !isStaticHost) {
+        return window.location.origin;
+      }
+      return 'https://otplai.com/thms-api';
+    }
+
+    function showGlobalBanner(msg, type = 'ok') {
+      const el = document.getElementById('global-msg');
+      el.className = `banner banner-${type}`;
+      el.innerText = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function apiFetch(path, options = {}) {
+      const url = getServerUrl() + path;
+      const headers = new Headers(options.headers || {});
+      const token = getAdminToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        logoutAdmin('Session expired or unauthorized. Please log in again.');
+        throw new Error('Unauthorized');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function logoutAdmin(errText = '') {
+      sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      document.getElementById('admin-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      if (errText) {
+        const msg = document.getElementById('login-msg');
+        msg.innerText = errText;
+        msg.classList.remove('hidden');
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(2)} MB (${(bytes / 1024).toFixed(1)} KB)`;
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    function statusBadgeClass(status) {
+      if (status === 'UP_TO_DATE' || status === 'SUCCESS') return 'b-green';
+      if (status === 'UPDATE_AVAILABLE' || status === 'UPDATING' || status === 'MQTT_ONLY') return 'b-yellow';
+      if (status === 'FAILED') return 'b-red';
+      return 'b-muted';
+    }
+
+    function renderMacChecklist(containerEl, selectedBoard) {
+      const devices = stateCache?.devices || [];
+      if (!devices.length) {
+        containerEl.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">Koi device abhi poll nahi hua — neeche manual MAC daal sakte hain.</span>';
+        return;
+      }
+      const filtered = devices.filter((d) => !selectedBoard || d.board === selectedBoard || d.status === 'MQTT_ONLY');
+      containerEl.innerHTML = filtered.map((d) => `
+        <label class="mac-check">
+          <input type="checkbox" value="${escHtml(d.deviceId)}">
+          <span>${escHtml(d.deviceId)}</span>
+          <small style="color:var(--text-muted);">(v${escHtml(d.currentVersion || '-')})</small>
+        </label>
+      `).join('');
+    }
+
+    function renderDevices() {
+      const devices = stateCache?.devices || [];
+      document.getElementById('device-count-badge').innerText = `${devices.length} device${devices.length === 1 ? '' : 's'}`;
+      const tbody = document.getElementById('devices-tbody');
+
+      if (!devices.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">No gateways polled yet. Devices appear automatically once ESP32 checks /api/ota/check or sends MQTT.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = devices.map((d) => {
+        const boardReleases = stateCache?.boards?.[d.board]?.releases || [];
+        const optionsHtml = boardReleases.length
+          ? boardReleases.map((r) => `<option value="${escHtml(r.version)}" ${r.version === d.targetVersion ? 'selected' : ''}>v${escHtml(r.version)}</option>`).join('')
+          : '<option value="">No releases</option>';
+
+        const targetBadge = d.targetMode === 'PINNED'
+          ? `<span class="badge b-yellow">PINNED &rarr; v${escHtml(d.targetVersion || '-')}</span>`
+          : `<span class="badge b-cyan">ALL &rarr; ${d.targetVersion ? 'v' + escHtml(d.targetVersion) : 'None'}</span>`;
+
+        const heapKb = d.freeHeap ? `${Math.round(d.freeHeap / 1024)} KB` : '--';
+        const rssiText = d.rssi !== null && d.rssi !== undefined ? `${d.rssi} dBm` : '--';
+
+        return `
+          <tr>
+            <td class="mono" style="font-weight:700;">${escHtml(d.deviceId)}<br><small style="color:var(--text-muted);font-weight:400;">${escHtml(d.ip || '-')}</small></td>
+            <td class="mono">${escHtml(d.board)}</td>
+            <td class="mono" style="font-weight:700;">${d.currentVersion && d.currentVersion !== '-' ? 'v' + escHtml(d.currentVersion) : '-'}</td>
+            <td>${targetBadge}</td>
+            <td class="mono">${escHtml(d.partition || '-')} / ${escHtml(d.activeNet || '-')}</td>
+            <td class="mono">${escHtml(rssiText)} / ${escHtml(heapKb)}</td>
+            <td><span class="badge ${statusBadgeClass(d.status)}">${escHtml(d.status)}</span>${d.lastError ? `<div style="font-size:11px;color:var(--accent-red);margin-top:3px;">${escHtml(d.lastError)}</div>` : ''}</td>
+            <td class="mono" style="font-size:12px;">${escHtml(d.lastSeenIst || '-')}</td>
+            <td>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <select class="row-ver-sel" data-mac="${escHtml(d.deviceId)}" data-board="${escHtml(d.board)}" style="width:92px;padding:5px 7px;font-size:12px;">${optionsHtml}</select>
+                <button type="button" class="btn btn-primary btn-sm row-push-btn" data-mac="${escHtml(d.deviceId)}" data-board="${escHtml(d.board)}" ${boardReleases.length ? '' : 'disabled'}>Push MAC</button>
+                ${d.targetMode === 'PINNED' ? `<button type="button" class="btn btn-ghost btn-sm row-unpin-btn" data-mac="${escHtml(d.deviceId)}">Follow ALL</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderReleases() {
+      const boardData = stateCache?.boards?.[activeVaultBoard] || { activeVersion: null, releases: [] };
+      const targets = Object.entries(stateCache?.deviceTargets || {}).filter(([, p]) => p.board === activeVaultBoard);
+      const tbody = document.getElementById('releases-tbody');
+
+      if (!boardData.releases.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">No stored releases for ${escHtml(activeVaultBoard)} yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = boardData.releases.map((r) => {
+        const isGlobal = boardData.activeVersion === r.version;
+        const pinnedCount = targets.filter(([, p]) => p.version === r.version).length;
+        const stateBadges = [
+          isGlobal ? '<span class="badge b-green">ALL ACTIVE</span>' : '',
+          pinnedCount ? `<span class="badge b-yellow">PINNED: ${pinnedCount} MAC</span>` : '',
+          (!isGlobal && !pinnedCount) ? '<span class="badge b-muted">STORED</span>' : ''
+        ].filter(Boolean).join(' ');
+
+        return `
+          <tr>
+            <td class="mono" style="font-weight:700;">v${escHtml(r.version)}</td>
+            <td>${stateBadges}</td>
+            <td class="mono">${escHtml(formatBytes(r.size))}</td>
+            <td class="mono" title="${escHtml(r.md5)}">${escHtml((r.md5 || '').slice(0, 10))}...</td>
+            <td>${escHtml(r.notes || '-')}</td>
+            <td class="mono" style="font-size:12px;">${escHtml(r.uploadedAtIst || '-')}</td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-success btn-sm rel-all-btn" data-board="${escHtml(r.board)}" data-ver="${escHtml(r.version)}">
+                  <i class="fa-solid fa-globe"></i> ${isGlobal ? 'Re-Push ALL' : 'Rollback / Deploy ALL'}
+                </button>
+                <button type="button" class="btn btn-warn btn-sm rel-mac-btn" data-board="${escHtml(r.board)}" data-ver="${escHtml(r.version)}">
+                  <i class="fa-solid fa-crosshairs"></i> To MAC(s)
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm rel-dl-btn" data-board="${escHtml(r.board)}" data-file="${escHtml(r.fileName)}">
+                  <i class="fa-solid fa-download"></i>
+                </button>
+                <button type="button" class="btn btn-danger btn-sm rel-del-btn" data-board="${escHtml(r.board)}" data-ver="${escHtml(r.version)}">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function refreshState() {
+      const data = await apiFetch('/api/ota/state');
+      stateCache = data;
+      document.getElementById('server-chip').innerText = data.baseUrl;
+      document.getElementById('time-chip').innerText = data.serverTimeIst;
+      document.getElementById('esp-url-preview').innerText = data.baseUrl;
+      document.getElementById('token-badge').innerText = data.deviceTokenEnabled ? 'Device Token: Locked 🔒' : 'Device Token: Open';
+      renderDevices();
+      renderReleases();
+      renderMacChecklist(document.getElementById('upload-mac-list'), document.getElementById('up-board').value);
+    }
+
+    function openConsole() {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('admin-view').classList.remove('hidden');
+      refreshState().catch((e) => {
+        if (e.message !== 'Unauthorized') showGlobalBanner(e.message, 'err');
+      });
+      if (!pollTimer) {
+        pollTimer = setInterval(() => {
+          refreshState().catch(() => {});
+        }, 5000);
+      }
+    }
+
+    // Event bindings
+    document.querySelectorAll('.preset-btn[data-url]').forEach((btn) => {
+      btn.onclick = () => { document.getElementById('server-url-input').value = btn.dataset.url; };
+    });
+
+    document.getElementById('login-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const loginBtn = document.getElementById('login-btn');
+      const errBox = document.getElementById('login-msg');
+      errBox.classList.add('hidden');
+
+      const base = document.getElementById('server-url-input').value.trim().replace(/\/+$/, '');
+      const password = document.getElementById('admin-pass-input').value;
+      localStorage.setItem(STORAGE_URL_KEY, base);
+
+      loginBtn.disabled = true;
+      try {
+        const res = await fetch(`${base}/api/ota/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Login failed (HTTP ${res.status})`);
+        sessionStorage.setItem(SESSION_TOKEN_KEY, data.token);
+        document.getElementById('admin-pass-input').value = '';
+        openConsole();
+      } catch (err) {
+        errBox.innerText = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        loginBtn.disabled = false;
+      }
+    };
+
+    document.getElementById('logout-btn').onclick = () => logoutAdmin('');
+    document.getElementById('refresh-btn').onclick = () => refreshState().catch((e) => showGlobalBanner(e.message, 'err'));
+
+    document.querySelectorAll('#upload-mode-pills .mode-pill').forEach((pill) => {
+      pill.onclick = () => {
+        document.querySelectorAll('#upload-mode-pills .mode-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        pill.querySelector('input').checked = true;
+        const mode = pill.dataset.mode;
+        document.getElementById('all-options-box').classList.toggle('hidden', mode !== 'all');
+        document.getElementById('selected-mac-box').classList.toggle('hidden', mode !== 'selected');
+      };
+    });
+
+    document.getElementById('up-board').onchange = () => {
+      renderMacChecklist(document.getElementById('upload-mac-list'), document.getElementById('up-board').value);
+    };
+
+    document.getElementById('mac-select-all').onclick = () => {
+      document.querySelectorAll('#upload-mac-list input[type="checkbox"]').forEach((c) => { c.checked = true; });
+    };
+    document.getElementById('mac-select-none').onclick = () => {
+      document.querySelectorAll('#upload-mac-list input[type="checkbox"]').forEach((c) => { c.checked = false; });
+    };
+
+    document.getElementById('upload-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const file = document.getElementById('up-file').files[0];
+      if (!file) return showGlobalBanner('Select a .bin file first.', 'err');
+
+      const mode = document.querySelector('#upload-mode-pills input[name="targetMode"]:checked').value;
+      const fd = new FormData();
+      fd.append('firmware', file);
+      fd.append('board', document.getElementById('up-board').value);
+      fd.append('version', document.getElementById('up-version').value.trim());
+      fd.append('notes', document.getElementById('up-notes').value.trim());
+
+      if (mode === 'store') {
+        fd.append('activate', 'false');
+      } else {
+        fd.append('activate', 'true');
+        fd.append('targetMode', mode);
+        fd.append('clearPins', document.getElementById('up-clear-pins').checked ? 'true' : 'false');
+        if (mode === 'selected') {
+          const checked = Array.from(document.querySelectorAll('#upload-mac-list input:checked')).map((c) => c.value);
+          const manual = document.getElementById('up-manual-macs').value.split(/[\s,;]+/).filter(Boolean);
+          const combined = Array.from(new Set([...checked, ...manual]));
+          if (!combined.length) return showGlobalBanner('Select ya enter karein kam se kam ek MAC ID.', 'err');
+          fd.append('targetDevices', JSON.stringify(combined));
+        }
+      }
+
+      const btn = document.getElementById('upload-btn');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/api/ota/upload', { method: 'POST', body: fd });
+        document.getElementById('up-file').value = '';
+        activeVaultBoard = res.release.board;
+        document.querySelectorAll('#board-tabs .tab-btn').forEach((t) => t.classList.toggle('active', t.dataset.board === activeVaultBoard));
+        showGlobalBanner(`Uploaded ${res.release.board} v${res.release.version} (${formatBytes(res.release.size)}) successfully!`, 'ok');
+        await refreshState();
+      } catch (err) {
+        showGlobalBanner(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.querySelectorAll('#board-tabs .tab-btn').forEach((btn) => {
+      btn.onclick = () => {
+        activeVaultBoard = btn.dataset.board;
+        document.querySelectorAll('#board-tabs .tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderReleases();
+      };
+    });
+
+    // Delegated actions: devices table
+    document.getElementById('devices-tbody').onclick = async (e) => {
+      const pushBtn = e.target.closest('.row-push-btn');
+      if (pushBtn) {
+        const mac = pushBtn.dataset.mac;
+        const board = pushBtn.dataset.board;
+        const select = document.querySelector(`.row-ver-sel[data-mac="${CSS.escape(mac)}"]`);
+        const version = select?.value;
+        if (!version) return;
+        try {
+          await apiFetch('/api/ota/activate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ board, version, targetMode: 'selected', deviceIds: [mac] })
+          });
+          showGlobalBanner(`Pinned ${mac} to ${board} v${version}! Gateway agle check par update le lega.`, 'ok');
+          await refreshState();
+        } catch (err) {
+          showGlobalBanner(err.message, 'err');
+        }
+        return;
+      }
+
+      const unpinBtn = e.target.closest('.row-unpin-btn');
+      if (unpinBtn) {
+        const mac = unpinBtn.dataset.mac;
+        try {
+          await apiFetch(`/api/ota/target/${encodeURIComponent(mac)}`, { method: 'DELETE' });
+          showGlobalBanner(`${mac} ab board-wide ALL version follow karega.`, 'ok');
+          await refreshState();
+        } catch (err) {
+          showGlobalBanner(err.message, 'err');
+        }
+      }
+    };
+
+    // Delegated actions: stored releases vault
+    document.getElementById('releases-tbody').onclick = async (e) => {
+      const allBtn = e.target.closest('.rel-all-btn');
+      if (allBtn) {
+        const { board, ver } = allBtn.dataset;
+        if (!confirm(`Deploy/Rollback ${board} v${ver} to ALL devices (clear individual MAC pins)?`)) return;
+        try {
+          await apiFetch('/api/ota/activate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ board, version: ver, targetMode: 'all', clearPins: true })
+          });
+          showGlobalBanner(`ALL ${board} devices set to v${ver}!`, 'ok');
+          await refreshState();
+        } catch (err) {
+          showGlobalBanner(err.message, 'err');
+        }
+        return;
+      }
+
+      const macBtn = e.target.closest('.rel-mac-btn');
+      if (macBtn) {
+        modalContext = { board: macBtn.dataset.board, version: macBtn.dataset.ver };
+        document.getElementById('modal-title').innerText = `Deploy ${modalContext.board} v${modalContext.version} to Selected MAC(s)`;
+        renderMacChecklist(document.getElementById('modal-mac-list'), modalContext.board);
+        document.getElementById('modal-manual-macs').value = '';
+        document.getElementById('mac-modal').classList.remove('hidden');
+        return;
+      }
+
+      const dlBtn = e.target.closest('.rel-dl-btn');
+      if (dlBtn) {
+        const { board, file } = dlBtn.dataset;
+        try {
+          const res = await fetch(`${getServerUrl()}/api/ota/admin/download/${encodeURIComponent(board)}/${encodeURIComponent(file)}`, {
+            headers: { Authorization: `Bearer ${getAdminToken()}` }
+          });
+          if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
+          const blob = await res.blob();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = file;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        } catch (err) {
+          showGlobalBanner(err.message, 'err');
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('.rel-del-btn');
+      if (delBtn) {
+        const { board, ver } = delBtn.dataset;
+        if (!confirm(`Delete stored ${board} v${ver} permanently from server?`)) return;
+        try {
+          await apiFetch('/api/ota/release', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ board, version: ver })
+          });
+          showGlobalBanner(`Deleted ${board} v${ver} from server vault.`, 'ok');
+          await refreshState();
+        } catch (err) {
+          showGlobalBanner(err.message, 'err');
+        }
+      }
+    };
+
+    // Modal handlers
+    function closeMacModal() {
+      document.getElementById('mac-modal').classList.add('hidden');
+      modalContext = null;
+    }
+    document.getElementById('modal-close').onclick = closeMacModal;
+    document.getElementById('modal-cancel').onclick = closeMacModal;
+    document.getElementById('modal-confirm').onclick = async () => {
+      if (!modalContext) return;
+      const checked = Array.from(document.querySelectorAll('#modal-mac-list input:checked')).map((c) => c.value);
+      const manual = document.getElementById('modal-manual-macs').value.split(/[\s,;]+/).filter(Boolean);
+      const deviceIds = Array.from(new Set([...checked, ...manual]));
+      if (!deviceIds.length) return showGlobalBanner('Select ya enter karein kam se kam ek MAC ID.', 'err');
+
+      try {
+        await apiFetch('/api/ota/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            board: modalContext.board,
+            version: modalContext.version,
+            targetMode: 'selected',
+            deviceIds
+          })
+        });
+        showGlobalBanner(`Deployed ${modalContext.board} v${modalContext.version} to: ${deviceIds.join(', ')}`, 'ok');
+        closeMacModal();
+        await refreshState();
+      } catch (err) {
+        showGlobalBanner(err.message, 'err');
+      }
+    };
+
+    // Init
+    document.getElementById('server-url-input').value = defaultServerSuggestion();
+    if (getAdminToken() && getServerUrl()) {
+      openConsole();
+    }
+  </script>
+</body>
+</html>

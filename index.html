@@ -170,6 +170,31 @@
             background: #121a2c;
         }
 
+        .device-search-box {
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--panel-border);
+            border-radius: 10px;
+            padding: 6px 12px;
+            gap: 8px;
+        }
+
+        .device-search-box i {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .device-search-box input {
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            outline: none;
+            width: 150px;
+        }
+
         .status-indicator-badge {
             display: flex;
             align-items: center;
@@ -537,6 +562,10 @@
             <div class="connection-bar">
                 <button class="btn btn-export" id="export-csv-btn"><i class="fa-solid fa-file-excel"></i> Export
                     Excel</button>
+                <div class="device-search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="device-search-input" placeholder="Search Device MAC..." autocomplete="off">
+                </div>
                 <div class="device-select-box">
                     <i class="fa-solid fa-microchip select-icon"></i>
                     <select id="device-select-dropdown">
@@ -1307,11 +1336,67 @@
                 try {
                     const data = JSON.parse(p.toString());
                     const mac = t.split('/')[1] || 'UNKNOWN';
+                    registerDeviceOption(mac);
                     saveToFirebase(mac, data);
-                    renderDashboard(data);
+                    const selectedDev = document.getElementById('device-select-dropdown')?.value || 'AUTO_LATEST';
+                    if (selectedDev === 'AUTO_LATEST' || selectedDev === mac) {
+                        renderDashboard(data);
+                    }
                 } catch (e) { console.error(e); }
             });
         }
+
+        const knownDeviceMacs = new Set();
+        function registerDeviceOption(mac) {
+            if (!mac || knownDeviceMacs.has(mac)) return;
+            knownDeviceMacs.add(mac);
+            const sel = document.getElementById('device-select-dropdown');
+            if (!sel) return;
+            const opt = document.createElement('option');
+            opt.value = mac;
+            opt.textContent = mac;
+            sel.appendChild(opt);
+        }
+
+        (function initDeviceSearch() {
+            const input = document.getElementById('device-search-input');
+            const sel = document.getElementById('device-select-dropdown');
+            if (!input || !sel) return;
+
+            const isAdminTrigger = (val) => {
+                const cmd = val.trim().toLowerCase();
+                return cmd === 'ota-admin' || cmd === 'oxmo-ota';
+            };
+
+            input.addEventListener('input', () => {
+                const q = input.value.trim().toUpperCase();
+                if (isAdminTrigger(q)) return;
+                Array.from(sel.options).forEach((opt) => {
+                    if (opt.value === 'AUTO_LATEST') {
+                        opt.hidden = false;
+                        return;
+                    }
+                    opt.hidden = Boolean(q && !opt.value.toUpperCase().includes(q));
+                });
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter') return;
+                const val = input.value.trim();
+                if (isAdminTrigger(val)) {
+                    e.preventDefault();
+                    input.value = '';
+                    window.location.href = 'ota-admin.html';
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'o') {
+                    e.preventDefault();
+                    window.location.href = 'ota-admin.html';
+                }
+            });
+        })();
 
         function updateLed(id, val) {
             const led = document.getElementById(id + '-led');
