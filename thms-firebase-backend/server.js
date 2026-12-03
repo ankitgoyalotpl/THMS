@@ -241,6 +241,20 @@ function sanitizeVersion(ver) {
   return String(ver || '').trim().replace(/[^a-zA-Z0-9._-]/g, '');
 }
 
+/** Compare dotted numeric versions (e.g. "1.1.3" vs "1.1.1"): returns 1, 0, or -1. */
+function compareVersions(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10));
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10));
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const na = Number.isFinite(pa[i]) ? pa[i] : 0;
+    const nb = Number.isFinite(pb[i]) ? pb[i] : 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
+
 /** Resolve public URL respecting PUBLIC_OTA_URL or reverse-proxy headers. */
 function getBaseUrl(req) {
   if (CONFIG.publicOtaUrl) return CONFIG.publicOtaUrl;
@@ -777,7 +791,8 @@ app.delete('/api/ota/release', requireAdminAuth, (req, res) => {
   if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
 
   if (boardData.activeVersion === version) {
-    boardData.activeVersion = boardData.releases[0]?.version || null;
+    // Pause rollout instead of silently falling back and downgrading devices to an older build.
+    boardData.activeVersion = null;
   }
   for (const [id, pin] of Object.entries(manifest.deviceTargets)) {
     if (pin.board === board && pin.version === version) {
@@ -810,7 +825,13 @@ app.get('/api/ota/check', checkDeviceAuth, (req, res) => {
   const currentVersion = String(req.query.version || '0.0.0').trim();
   const resolved = resolveTargetForDevice(deviceId, board);
   const targetRelease = resolved.release;
-  const updateAvailable = Boolean(targetRelease && targetRelease.version !== currentVersion);
+  const updateAvailable = Boolean(
+    targetRelease && (
+      resolved.mode === 'PINNED'
+        ? targetRelease.version !== currentVersion
+        : compareVersions(targetRelease.version, currentVersion) > 0
+    )
+  );
 
   const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
   const prev = otaDevices.get(deviceId) || {};
